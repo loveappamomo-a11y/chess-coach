@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chess Coach</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #15171c; --panel: #1e2128; --panel2: #262a33; --line: #343945; --text: #e8eaef; --muted: #9aa1ae;
+    --light: #eeeed2; --dark: #769656; --accent: #5fb85c; --blue: #4a90d9; --orange: #e8a33c; --red: #e05252;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0 8px 0 0; font-weight: 650; letter-spacing: .2px; }
+  .badge { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--panel2); color: var(--muted); border: 1px solid var(--line); }
+  .badge.sf { color: #bfe8bd; border-color: #3d6b3b; background: #1f3320; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: var(--panel2); }
+  .seg button.on { background: var(--accent); color: #0d1a0c; font-weight: 600; }
+  button, select { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button:hover { filter: brightness(1.15); }
+  button:disabled { opacity: .4; cursor: default; filter: none; }
+  button.primary { background: var(--accent); color: #0d1a0c; border-color: transparent; font-weight: 600; }
+  .spacer { flex: 1; }
+  label.inline { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+  main { flex: 1; display: flex; gap: 22px; padding: 18px; min-height: 0; justify-content: center; }
+  .boardwrap { display: flex; gap: 10px; align-items: flex-start; }
+  .evalbar { width: 26px; border-radius: 6px; overflow: hidden; position: relative; background: #333; border: 1px solid var(--line); }
+  .evalbar .fill { position: absolute; left: 0; right: 0; bottom: 0; background: #f2f2f2; transition: height .35s ease; }
+  .evalbar .top { position: absolute; left: 0; right: 0; top: 0; background: #3a3a3a; }
+  .evalbar .num { position: absolute; left: 0; right: 0; font-size: 10px; text-align: center; font-weight: 700; z-index: 2; }
+  #board { position: relative; user-select: none; touch-action: none; border-radius: 6px; overflow: hidden; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
+  .grid { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: 100%; height: 100%; }
+  .sq { position: relative; }
+  .sq.l { background: var(--light); } .sq.d { background: var(--dark); }
+  .sq.last.l { background: #f6f68a; } .sq.last.d { background: #bbcb44; }
+  .sq.sel.l, .sq.sel.d { background: #f5d76e; }
+  .sq.check { background: radial-gradient(circle, #ff3b3b 0%, #e33 30%, rgba(230,40,40,0) 75%) , var(--light); }
+  .sq.check.d { background: radial-gradient(circle, #ff3b3b 0%, #e33 30%, rgba(230,40,40,0) 75%) , var(--dark); }
+  .sq .coord { position: absolute; font-size: 11px; font-weight: 700; pointer-events: none; }
+  .sq .coord.f { right: 3px; bottom: 1px; } .sq .coord.r { left: 3px; top: 1px; }
+  .sq.l .coord { color: var(--dark); } .sq.d .coord { color: var(--light); }
+  .sq .dot { position: absolute; inset: 0; margin: auto; width: 28%; height: 28%; border-radius: 50%; background: rgba(0,0,0,.18); pointer-events: none; }
+  .sq .ring { position: absolute; inset: 4%; border-radius: 50%; border: 5px solid rgba(0,0,0,.18); pointer-events: none; }
+  .pc { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .pc svg { width: 92%; height: 92%; }
+  .pc.dragging { opacity: .25; }
+  #ghost { position: fixed; pointer-events: none; z-index: 50; display: none; }
+  #ghost svg { width: 100%; height: 100%; filter: drop-shadow(0 6px 8px rgba(0,0,0,.4)); }
+  svg.arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .side { width: 420px; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .coach h2 { margin: 0 0 4px; font-size: 17px; }
+  .coach .sub { color: var(--muted); margin-bottom: 10px; }
+  .lines { display: flex; flex-direction: column; gap: 8px; }
+  .ln { display: grid; grid-template-columns: 26px auto 1fr auto; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 10px; background: var(--panel2); border: 1px solid transparent; cursor: pointer; }
+  .ln:hover { border-color: #4c5566; }
+  .ln .rk { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12px; color: #0d1a0c; }
+  .ln .mv { font-size: 18px; font-weight: 700; }
+  .ln .pv { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ln .ev { font-weight: 700; font-size: 13px; padding: 2px 8px; border-radius: 6px; background: #11131a; min-width: 54px; text-align: center; }
+  .ev.good { color: #8fe08b; } .ev.bad { color: #ff8a8a; } .ev.even { color: #ddd; }
+  .feedback { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #11131a; display: none; }
+  .feedback b.tag { padding: 1px 7px; border-radius: 6px; margin-right: 4px; color: #111; }
+  .tag.best { background: #5fb85c; } .tag.excellent { background: #7fcf6e; } .tag.good { background: #a5d49b; }
+  .tag.inaccuracy { background: #f0c64a; } .tag.mistake { background: #f39a3c; } .tag.blunder { background: #ef5b5b; }
+  .waiting { padding: 18px 12px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 10px; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 8px; display: flex; justify-content: space-between; }
+  .moves { flex: 1; overflow: auto; min-height: 120px; }
+  .moves table { width: 100%; border-collapse: collapse; }
+  .moves td { padding: 3px 6px; }
+  .moves td.n { color: var(--muted); width: 34px; }
+  .moves .m { display: inline-flex; gap: 5px; align-items: center; }
+  .sym { font-weight: 800; font-size: 12px; }
+  .sym.inaccuracy { color: #f0c64a; } .sym.mistake { color: #f39a3c; } .sym.blunder { color: #ef5b5b; } .sym.best { color: #5fb85c; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .over { position: absolute; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; z-index: 20; }
+  .over .box { background: var(--panel); border-radius: 12px; padding: 14px; display: flex; gap: 8px; }
+  .over .box button { width: 70px; height: 70px; padding: 4px; }
+  .over .box button svg { width: 100%; height: 100%; }
+  .result { font-size: 16px; font-weight: 700; }
+  details summary { cursor: pointer; color: var(--muted); }
+  input[type=text] { width: 100%; font: 12px Consolas, monospace; background: #11131a; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+  .hint { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>♞ Chess Coach</h1>
+  <span id="engineBadge" class="badge">Engine: starting…</span>
+  <span class="label inline">I play as</span>
+  <div class="seg" id="colorSeg">
+    <button data-c="1">White</button><button data-c="-1">Black</button>
+  </div>
+  <span class="spacer"></span>
+  <label class="inline">Think
+    <select id="thinkSel">
+      <option value="1000">1 s</option><option value="2000">2 s</option><option value="3000">3 s</option>
+      <option value="5000">5 s</option><option value="10000">10 s</option><option value="0">Nonstop</option>
+    </select></label>
+  <label class="inline">Lines
+    <select id="linesSel"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+  <label class="inline"><input type="checkbox" id="bothChk"> Hints for opponent too</label>
+  <label class="inline"><input type="checkbox" id="arrowChk" checked> Arrows</label>
+</header>
+<main>
+  <div class="boardwrap">
+    <div class="evalbar" id="evalbar"><div class="top"></div><div class="fill" id="evalFill"></div><div class="num" id="evalNum"></div></div>
+    <div id="board">
+      <div class="grid" id="grid"></div>
+      <svg class="arrows" id="arrows" viewBox="0 0 8 8"></svg>
+      <div class="over" id="promo"><div class="box" id="promoBox"></div></div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="card coach">
+      <h2 id="coachTitle">Your move</h2>
+      <div class="sub" id="coachSub"></div>
+      <div id="coachBody"></div>
+      <div class="feedback" id="feedback"></div>
+      <div class="meta"><span id="depthInfo"></span><span class="hint">+ means good for you</span></div>
+    </div>
+    <div class="card row">
+      <button id="playBest" class="primary">Play best move</button>
+      <button id="undoBtn">Undo</button>
+      <button id="flipBtn">Flip board</button>
+      <button id="newBtn">New game</button>
+    </div>
+    <div class="card moves" id="movesCard"><table id="movesTbl"></table></div>
+    <div class="card">
+      <details>
+        <summary>Set up a position (FEN)</summary>
+        <div style="margin-top:8px" class="row">
+          <input type="text" id="fenInput" spellcheck="false">
+          <button id="fenLoad">Load position</button><button id="fenCopy">Copy current</button>
+          <span id="fenMsg" class="hint"></span>
+        </div>
+      </details>
+    </div>
+  </div>
+</main>
+<div id="ghost"></div>
+
+<script src="engine.js"></script>
+<script>
+'use strict';
+// ---------------- piece art (simple vector set drawn for this app) ----------------
+const PIECE_PATHS = {
+  p: '<circle cx="50" cy="32" r="13"/><path d="M38 47 h24 l-4 6 c6 8 9 18 10 26 h-36 c1-8 4-18 10-26z"/><rect x="25" y="79" width="50" height="9" rx="3"/>',
+  r: '<path d="M27 20 h10 v8 h7 v-8 h12 v8 h7 v-8 h10 v18 l-7 6 v27 l7 6 v2 h-46 v-2 l7-6 v-27 l-7-6z"/><rect x="23" y="79" width="54" height="9" rx="3"/>',
+  n: '<path d="M33 79 c-2-14 4-22 14-30 c-8 2-14 6-19 4 c-5-2-6-8-2-12 c8-8 12-16 20-22 l2-8 l6 7 c14 3 24 16 24 34 c0 10-2 19-4 27z"/><circle cx="46" cy="33" r="2.6" class="eye"/><rect x="25" y="79" width="52" height="9" rx="3"/>',
+  b: '<circle cx="50" cy="15" r="6"/><path d="M50 22 c-12 9-18 20-16 31 c1 6 6 10 9 12 l-3 8 h20 l-3-8 c3-2 8-6 9-12 c2-11-4-22-16-31z"/><path d="M51 34 l-6 12" class="cut"/><rect x="25" y="79" width="50" height="9" rx="3"/><rect x="34" y="72" width="32" height="8" rx="2"/>',
+  q: '<circle cx="18" cy="26" r="6"/><circle cx="34" cy="18" r="6"/><circle cx="50" cy="15" r="6"/><circle cx="66" cy="18" r="6"/><circle cx="82" cy="26" r="6"/><path d="M20 32 l10 40 h40 l10-40 l-15 22 l-3-31 l-12 29 l-12-29 l-3 31z"/><rect x="25" y="72" width="50" height="8" rx="2"/><rect x="22" y="80" width="56" height="8" rx="3"/>',
+  k: '<path d="M46 6 h8 v8 h8 v8 h-8 v9 h-8 v-9 h-8 v-8 h8z"/><path d="M50 32 c-6-6-30-6-30 12 c0 12 10 20 12 28 h36 c2-8 12-16 12-28 c0-18-24-18-30-12z"/><rect x="25" y="72" width="50" height="8" rx="2"/><rect x="22" y="80" width="56" height="8" rx="3"/>'
+};
+function pieceSVG(p) {
+  const white = p > 0;
+  const t = ' pnbrqk'[Math.abs(p)];
+  const fill = white ? '#fafafa' : '#2b2b2b', stroke = white ? '#222' : '#0e0e0e', detail = white ? '#222' : '#e8e8e8';
+  return `<svg viewBox="0 0 100 100"><g fill="${fill}" stroke="${stroke}" stroke-width="3.2" stroke-linejoin="round">${PIECE_PATHS[t]
+    .replace('class="eye"', `fill="${detail}" stroke="none"`).replace('class="cut"', `stroke="${detail}" fill="none"`)}</g></svg>`;
+}
+
+// ---------------- state ----------------
+const game = createChess();
+const tmp = createChess();
+const MATE = game.MATE;
+const store = JSON.parse(localStorage.getItem('chesscoach') || '{}');
+let myColor = store.myColor || 1;
+let orientation = store.orientation || myColor;
+let startFen = store.startFen || game.START;
+let moves = [];          // uci strings
+let sans = [];
+const settings = Object.assign({ think: 3000, lines: 1, both: false, arrows: true }, store.settings || {});
+if (!store.v || store.v < 2) settings.lines = 1;   // v2: show only the single best move by default
+let analyses = [];       // per ply
+let selected = -1;
+let useSF = false, sfName = '';
+
+function save() {
+  localStorage.setItem('chesscoach', JSON.stringify({ v: 2, myColor, orientation, startFen, moves, settings }));
+}
+
+function resetTo(fen, uciList) {
+  game.load(fen); startFen = fen; moves = []; sans = []; analyses = [];
+  for (const u of uciList || []) {
+    const m = game.moveFromUci(u);
+    if (!m) break;
+    sans.push(game.san(m)); game.makeMove(m); moves.push(u);
+  }
+}
+try { resetTo(startFen, store.moves); } catch { resetTo(game.START, []); }
+
+// ---------------- board ----------------
+const grid = document.getElementById('grid');
+const boardEl = document.getElementById('board');
+const arrowsEl = document.getElementById('arrows');
+const squares = [];
+for (let i = 0; i < 64; i++) {
+  const d = document.createElement('div');
+  d.className = 'sq';
+  grid.appendChild(d);
+  squares.push(d);
+}
+function viewToSq(vi) { return orientation === 1 ? vi : 63 - vi; }
+function sqToView(sq) { return orientation === 1 ? sq : 63 - sq; }
+
+function sizeBoard() {
+  const h = window.innerHeight - 100, w = window.innerWidth - 520;
+  const s = Math.max(320, Math.min(h, w, 860));
+  boardEl.style.width = boardEl.style.height = s + 'px';
+  document.getElementById('evalbar').style.height = s + 'px';
+}
+window.addEventListener('resize', () => { sizeBoard(); });
+
+let legalCache = null;
+function legal() { return legalCache || (legalCache = game.legalMoves()); }
+
+function lastMoveSquares() {
+  if (!moves.length) return [];
+  const u = moves[moves.length - 1];
+  return [game.sqFromName(u.slice(0, 2)), game.sqFromName(u.slice(2, 4))];
+}
+
+function drawBoard() {
+  const last = lastMoveSquares();
+  const targets = selected >= 0 ? legal().filter(m => (m & 63) === selected).map(m => (m >> 6) & 63) : [];
+  let checkSq = -1;
+  if (game.inCheck()) for (let s = 0; s < 64; s++) if (game.pieceAt(s) === 6 * game.turn()) checkSq = s;
+  for (let vi = 0; vi < 64; vi++) {
+    const sq = viewToSq(vi), el = squares[vi];
+    const r = sq >> 3, f = sq & 7;
+    let cls = 'sq ' + (((r + f) & 1) ? 'd' : 'l');
+    if (last.includes(sq)) cls += ' last';
+    if (sq === selected) cls += ' sel';
+    if (sq === checkSq) cls += ' check';
+    el.className = cls;
+    let html = '';
+    const vr = vi >> 3, vc = vi & 7;
+    if (vc === 0) html += `<span class="coord r">${8 - r}</span>`;
+    if (vr === 7) html += `<span class="coord f">${'abcdefgh'[f]}</span>`;
+    const p = game.pieceAt(sq);
+    if (p) html += `<div class="pc${dragFrom === sq ? ' dragging' : ''}">${pieceSVG(p)}</div>`;
+    if (targets.includes(sq)) html += p ? '<div class="ring"></div>' : '<div class="dot"></div>';
+    el.innerHTML = html;
+  }
+  drawArrows();
+}
+
+function drawArrows() {
+  arrowsEl.innerHTML = '';
+  if (!settings.arrows || !guidedTurn()) return;
+  const a = analyses[moves.length];
+  if (!a || !a.lines.length) return;
+  const colors = ['#3fae3a', '#4a90d9', '#e8a33c', '#b07de0', '#c9c9c9'];
+  const ls = a.lines.slice(0, settings.lines);
+  for (let i = ls.length - 1; i >= 0; i--) {
+    const u = ls[i].uci; if (!u) continue;
+    const from = sqToView(game.sqFromName(u.slice(0, 2))), to = sqToView(game.sqFromName(u.slice(2, 4)));
+    const x1 = (from & 7) + .5, y1 = (from >> 3) + .5, x2 = (to & 7) + .5, y2 = (to >> 3) + .5;
+    const w = i === 0 ? .2 : .13, hw = i === 0 ? .42 : .32, hl = i === 0 ? .42 : .34;
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+    const sx = x1 + ux * .25, sy = y1 + uy * .25, bx = x2 - ux * hl, by = y2 - uy * hl;
+    const pts = [[sx + nx * w / 2, sy + ny * w / 2], [bx + nx * w / 2, by + ny * w / 2], [bx + nx * hw / 2, by + ny * hw / 2], [x2, y2],
+      [bx - nx * hw / 2, by - ny * hw / 2], [bx - nx * w / 2, by - ny * w / 2], [sx - nx * w / 2, sy - ny * w / 2]];
+    const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+    poly.setAttribute('points', pts.map(p => p.join(',')).join(' '));
+    poly.setAttribute('fill', colors[i]); poly.setAttribute('opacity', i === 0 ? '.85' : '.65');
+    arrowsEl.appendChild(poly);
+  }
+}
+
+// ---------------- input: click + drag ----------------
+let dragFrom = -1, dragStartPt = null, dragMoved = false;
+const ghost = document.getElementById('ghost');
+function sqFromPoint(x, y) {
+  const r = boardEl.getBoundingClientRect();
+  const vc = Math.floor((x - r.left) / (r.width / 8)), vr = Math.floor((y - r.top) / (r.height / 8));
+  if (vc < 0 || vc > 7 || vr < 0 || vr > 7) return -1;
+  return viewToSq(vr * 8 + vc);
+}
+boardEl.addEventListener('pointerdown', e => {
+  if (document.getElementById('promo').style.display === 'flex' || e.button !== 0) return;
+  const sq = sqFromPoint(e.clientX, e.clientY);
+  if (sq < 0) return;
+  const p = game.pieceAt(sq);
+  if (selected >= 0 && sq !== selected && tryMove(selected, sq)) return;
+  if (p && p * game.turn() > 0 && game.status() === 'ongoing') {
+    selected = sq; dragFrom = sq; dragStartPt = [e.clientX, e.clientY]; dragMoved = false;
+    const size = boardEl.getBoundingClientRect().width / 8;
+    ghost.style.width = ghost.style.height = size + 'px';
+    ghost.innerHTML = pieceSVG(p);
+    boardEl.setPointerCapture(e.pointerId);
+    drawBoard();
+  } else { selected = -1; drawBoard(); }
+});
+boardEl.addEventListener('pointermove', e => {
+  if (dragFrom < 0) return;
+  if (!dragMoved && Math.hypot(e.clientX - dragStartPt[0], e.clientY - dragStartPt[1]) > 4) dragMoved = true;
+  if (dragMoved) {
+    const size = parseFloat(ghost.style.width);
+    ghost.style.display = 'block';
+    ghost.style.left = (e.clientX - size / 2) + 'px'; ghost.style.top = (e.clientY - size / 2) + 'px';
+  }
+});
+boardEl.addEventListener('pointerup', e => {
+  if (dragFrom < 0) return;
+  const from = dragFrom; dragFrom = -1; ghost.style.display = 'none';
+  if (dragMoved) {
+    const to = sqFromPoint(e.clientX, e.clientY);
+    if (to >= 0 && to !== from && tryMove(from, to)) return;
+  }
+  drawBoard();
+});
+
+function tryMove(from, to) {
+  const cands = legal().filter(m => (m & 63) === from && ((m >> 6) & 63) === to);
+  if (!cands.length) return false;
+  selected = -1;
+  if (cands.length > 1) { askPromotion(cands); return true; }
+  playMove(cands[0]);
+  return true;
+}
+
+function askPromotion(cands) {
+  const box = document.getElementById('promoBox'), over = document.getElementById('promo');
+  box.innerHTML = '';
+  for (const t of [5, 4, 3, 2]) {
+    const m = cands.find(c => ((c >> 12) & 15) === t);
+    const b = document.createElement('button');
+    b.innerHTML = pieceSVG(t * game.turn());
+    b.onclick = () => { over.style.display = 'none'; playMove(m); };
+    box.appendChild(b);
+  }
+  over.style.display = 'flex';
+  drawBoard();
+}
+
+function playMove(m) {
+  sans.push(game.san(m, legal()));
+  moves.push(game.uci(m));
+  game.makeMove(m);
+  legalCache = null; selected = -1;
+  analyses.length = moves.length;   // drop analyses beyond this point
+  save();
+  refresh();
+}
+
+function undo() {
+  if (!moves.length) return;
+  game.unmakeMove(); moves.pop(); sans.pop();
+  legalCache = null; selected = -1;
+  save(); refresh();
+}
+
+// ---------------- scoring helpers ----------------
+function mateToV(mate) { return mate > 0 ? MATE - mate * 2 : -MATE - mate * 2; }
+function vToText(v) {
+  if (Math.abs(v) > MATE - 1000) {
+    const n = Math.ceil((MATE - Math.abs(v)) / 2);
+    return (v > 0 ? '+M' : '-M') + n;
+  }
+  const p = v / 100;
+  return (p > 0 ? '+' : '') + p.toFixed(2);
+}
+function winPct(v) { v = Math.max(-2000, Math.min(2000, v)); return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * v)) - 1); }
+function guidedTurn() { return game.status() === 'ongoing' && (settings.both || game.turn() === myColor); }
+
+const sanCache = new Map();
+function pvSan(fen, pv) {
+  const key = fen + '|' + pv.join(' ');
+  if (sanCache.has(key)) return sanCache.get(key);
+  tmp.load(fen);
+  const out = [];
+  for (const u of pv.slice(0, 10)) {
+    const m = tmp.moveFromUci(u); if (!m) break;
+    out.push(tmp.san(m)); tmp.makeMove(m);
+  }
+  if (sanCache.size > 3000) sanCache.clear();
+  sanCache.set(key, out);
+  return out;
+}
+
+// ---------------- move ratings ----------------
+function rateMove(i) {
+  const a = analyses[i], b = analyses[i + 1];
+  if (!a || !a.lines.length || !a.lines[0].uci) return null;
+  const best = a.lines[0];
+  const played = moves[i];
+  if (played === best.uci) return { cls: 'best', label: 'Best move', best: best };
+  let after = null;
+  const inList = a.lines.find(l => l.uci === played && l.depth >= a.depth - 1);
+  if (inList) after = inList.v;
+  else if (i + 1 === moves.length && game.status() !== 'ongoing') {
+    const st = game.status(); after = st === 'checkmate' ? MATE : 0;
+  } else if (b && b.lines.length) after = -b.lines[0].v;
+  if (after === null) return null;
+  const loss = winPct(best.v) - winPct(after);
+  let cls = 'excellent', label = 'Excellent';
+  if (loss > 20) { cls = 'blunder'; label = 'Blunder'; }
+  else if (loss > 10) { cls = 'mistake'; label = 'Mistake'; }
+  else if (loss > 5) { cls = 'inaccuracy'; label = 'Inaccuracy'; }
+  else if (loss > 2) { cls = 'good'; label = 'Good'; }
+  return { cls, label, best, loss };
+}
+const SYM = { blunder: '??', mistake: '?', inaccuracy: '?!', best: '★' };
+
+// ---------------- analysis ----------------
+let anaAbort = null, anaSeq = 0, worker = null;
+let renderQueued = false;
+function queueRender() { if (!renderQueued) { renderQueued = true; requestAnimationFrame(() => { renderQueued = false; renderPanel(); drawArrows(); }); } }
+
+function stopAnalysis() {
+  if (anaAbort) { anaAbort(); anaAbort = null; }
+}
+
+function startAnalysis() {
+  stopAnalysis();
+  const ply = moves.length, fen = game.fen();
+  if (game.status() !== 'ongoing') return;
+  let a = analyses[ply];
+  if (a && a.fen === fen && a.done && a.lines.length >= settings.lines && a.think === settings.think) return;
+  a = analyses[ply] = { fen, side: game.turn(), depth: 0, lines: [], done: false, think: settings.think };
+  const id = ++anaSeq;
+  const mv = moves.slice();
+  if (useSF) runStockfish(a, id, mv); else runBuiltin(a, id, mv);
+}
+
+function runStockfish(a, id, mv) {
+  const ctl = new AbortController();
+  anaAbort = () => ctl.abort();
+  const url = `/api/analyze?fen=${encodeURIComponent(startFen)}&moves=${mv.join(',')}&ms=${settings.think}&multipv=${settings.lines}`;
+  fetch(url, { signal: ctl.signal }).then(async res => {
+    if (!res.ok) throw new Error('engine error');
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let k;
+      while ((k = buf.indexOf('\n\n')) >= 0) {
+        const chunk = buf.slice(0, k); buf = buf.slice(k + 2);
+        if (!chunk.startsWith('data: ')) continue;
+        const info = JSON.parse(chunk.slice(6));
+        if (id !== anaSeq) return;
+        if (info.done) { a.done = true; queueRender(); continue; }
+        if (!info.pv || !info.pv.length) continue;
+        const v = info.score.mate !== undefined ? mateToV(info.score.mate) : info.score.cp;
+        const idx = (info.multipv || 1) - 1;
+        if (info.depth > a.depth) a.depth = info.depth;
+        a.nps = info.nps; a.nodes = info.nodes;
+        a.lines[idx] = { uci: info.pv[0], pv: info.pv, v, depth: info.depth };
+        queueRender();
+      }
+    }
+  }).catch(err => {
+    if (ctl.signal.aborted) return;
+    console.warn('Stockfish request failed, switching to built-in engine', err);
+    useSF = false; updateBadge();
+    if (id === anaSeq) runBuiltin(a, id, mv);
+  });
+}
+
+const workerSrc = createChess.toString() + `
+const chess = createChess();
+onmessage = e => {
+  const d = e.data;
+  try {
+    chess.load(d.fen);
+    for (const u of d.moves) { const m = chess.moveFromUci(u); if (!m) break; chess.makeMove(m); }
+    chess.analyze({ timeMs: d.timeMs, multiPV: d.multiPV }, info => postMessage({ info }));
+    postMessage({ done: true });
+  } catch (err) { postMessage({ error: String(err) }); }
+};`;
+const workerUrl = URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' }));
+
+function runBuiltin(a, id, mv) {
+  const w = new Worker(workerUrl);
+  anaAbort = () => w.terminate();
+  const timeMs = settings.think || 8000;
+  w.onmessage = e => {
+    if (id !== anaSeq) { w.terminate(); return; }
+    const d = e.data;
+    if (d.info) {
+      a.depth = d.info.depth; a.nodes = d.info.nodes;
+      a.lines = d.info.lines.map(l => {
+        let v = l.score;
+        if (Math.abs(v) > MATE - 500) { const plies = MATE - Math.abs(v); v = mateToV(Math.sign(v) * Math.ceil(plies / 2)); }
+        return { uci: l.uci, pvSan: l.pv, v, depth: d.info.depth };
+      });
+      queueRender();
+    }
+    if (d.done || d.error) { a.done = true; w.terminate(); queueRender(); }
+  };
+  w.postMessage({ fen: startFen, moves: mv, timeMs, multiPV: settings.lines });
+}
+
+// ---------------- panel ----------------
+const sideName = c => c === 1 ? 'White' : 'Black';
+function renderPanel() {
+  const st = game.status();
+  const ply = moves.length;
+  const a = analyses[ply];
+  const title = document.getElementById('coachTitle'), sub = document.getElementById('coachSub'), body = document.getElementById('coachBody');
+  const toMove = game.turn();
+  if (st !== 'ongoing') {
+    const msgs = {
+      checkmate: toMove === myColor ? 'Checkmate — you lost this one.' : 'Checkmate — you win! 🎉',
+      stalemate: 'Stalemate — draw.', fifty: 'Draw by the 50-move rule.', repetition: 'Draw by threefold repetition.', material: 'Draw — not enough material to mate.'
+    };
+    title.textContent = 'Game over';
+    sub.textContent = '';
+    body.innerHTML = `<div class="result">${msgs[st]}</div>`;
+  } else if (guidedTurn()) {
+    const mine = toMove === myColor;
+    const one = settings.lines === 1;
+    title.textContent = mine ? (one ? 'Your best move' : 'Your move — best options')
+      : `Opponent's best ${one ? 'move' : 'options'} (${sideName(toMove)})`;
+    sub.textContent = mine
+      ? (ply ? `Your opponent played ${sans[ply - 1]}. Play this:` : (one ? 'The strongest way to start:' : 'Here are the strongest ways to start:'))
+      : 'What your opponent should play from here:';
+    body.innerHTML = '';
+    const box = document.createElement('div'); box.className = 'lines';
+    const colors = ['#5fb85c', '#4a90d9', '#e8a33c', '#b07de0', '#c9c9c9'];
+    const lines = a ? a.lines.slice(0, settings.lines) : [];
+    if (!lines.length) box.innerHTML = '<div class="waiting">Thinking…</div>';
+    lines.forEach((l, i) => {
+      if (!l) return;
+      const sanLine = l.pvSan || pvSan(a.fen, l.pv);
+      const myV = l.v * (toMove === myColor ? 1 : -1);
+      const evCls = Math.abs(myV) < 40 ? 'even' : myV > 0 ? 'good' : 'bad';
+      const row = document.createElement('div'); row.className = 'ln';
+      row.title = 'Click to play this move';
+      row.innerHTML = `<div class="rk" style="background:${colors[i]}">${i + 1}</div><div class="mv">${sanLine[0] || l.uci}</div>
+        <div class="pv">${sanLine.slice(1).join(' ')}</div><div class="ev ${evCls}">${vToText(myV)}</div>`;
+      row.onclick = () => { const m = game.moveFromUci(l.uci); if (m) playMove(m); };
+      box.appendChild(row);
+    });
+    body.appendChild(box);
+  } else {
+    title.textContent = "Opponent's turn";
+    sub.textContent = `Make ${sideName(toMove)}'s move on the board when they play it.`;
+    body.innerHTML = `<div class="waiting">Waiting for your opponent's move…<br><span class="hint">As soon as you enter it, your best replies show up here.</span></div>`;
+  }
+
+  // feedback on the last move
+  const fb = document.getElementById('feedback');
+  const r = ply ? rateMove(ply - 1) : null;
+  if (r) {
+    const moverIsMe = ((ply - 1) % 2 === 0 ? startSide() : -startSide()) === myColor;
+    const who = moverIsMe ? 'You' : 'Opponent';
+    let txt = `<b class="tag ${r.cls}">${r.label}</b> ${who} played <b>${sans[ply - 1]}</b>.`;
+    if (r.cls !== 'best' && r.cls !== 'excellent' && r.best) {
+      const bs = r.best.pvSan || pvSan(analyses[ply - 1].fen, r.best.pv);
+      txt += ` Best was <b>${bs[0]}</b>.`;
+      if (!moverIsMe && (r.cls === 'mistake' || r.cls === 'blunder')) txt += ' Look for a way to punish it!';
+    }
+    fb.innerHTML = txt; fb.style.display = 'block';
+  } else fb.style.display = 'none';
+
+  // eval bar (from my perspective, my color at bottom)
+  let myV = null;
+  if (a && a.lines[0]) myV = a.lines[0].v * (toMove === myColor ? 1 : -1);
+  else if (st === 'checkmate') myV = toMove === myColor ? -MATE : MATE;
+  else if (st !== 'ongoing') myV = 0;
+  if (myV !== null) {
+    const bottomIsMe = orientation === myColor;
+    const bottomV = bottomIsMe ? myV : -myV;
+    const bottomWhite = orientation === 1;
+    const fill = document.getElementById('evalFill');
+    fill.style.height = winPct(bottomV) + '%';
+    fill.style.background = bottomWhite ? '#f2f2f2' : '#3a3a3a';
+    document.querySelector('#evalbar .top').style.cssText = `height:100%;background:${bottomWhite ? '#3a3a3a' : '#f2f2f2'}`;
+    const num = document.getElementById('evalNum');
+    num.textContent = vToText(myV).replace('+', '');
+    const favBottom = bottomV >= 0;
+    num.style.top = favBottom ? '' : '4px'; num.style.bottom = favBottom ? '4px' : '';
+    num.style.color = (favBottom ? bottomWhite : !bottomWhite) ? '#222' : '#eee';
+  }
+
+  const di = document.getElementById('depthInfo');
+  if (a && a.depth) di.textContent = `${useSF ? 'Stockfish' : 'Built-in engine'} · depth ${a.depth}${a.nps ? ' · ' + (a.nps / 1e6).toFixed(1) + 'M pos/s' : ''}${a.done ? '' : ' · thinking…'}`;
+  else di.textContent = '';
+
+  renderMoves();
+}
+
+function startSide() { return startFen.split(' ')[1] === 'b' ? -1 : 1; }
+
+function renderMoves() {
+  const tbl = document.getElementById('movesTbl');
+  const startNo = parseInt(startFen.split(' ')[5] || '1', 10);
+  const offset = startSide() === -1 ? 1 : 0;
+  let html = '';
+  const total = sans.length + offset;
+  for (let i = 0; i < total; i += 2) {
+    const n = startNo + i / 2;
+    const cell = j => {
+      const k = j - offset;
+      if (k < 0) return '<td>…</td>';
+      if (k >= sans.length) return '<td></td>';
+      const r = rateMove(k);
+      const sym = r && SYM[r.cls] ? `<span class="sym ${r.cls}" title="${r.label}">${SYM[r.cls]}</span>` : '';
+      return `<td><span class="m">${sans[k]}${sym}</span></td>`;
+    };
+    html += `<tr><td class="n">${n}.</td>${cell(i)}${cell(i + 1)}</tr>`;
+  }
+  tbl.innerHTML = html || '<tr><td class="hint">Moves will appear here. Enter every move — yours and your opponent\'s — on the board.</td></tr>';
+  const card = document.getElementById('movesCard'); card.scrollTop = card.scrollHeight;
+}
+
+function updateBadge() {
+  const b = document.getElementById('engineBadge');
+  b.textContent = useSF ? `Engine: ${sfName || 'Stockfish'}` : 'Engine: built-in (backup)';
+  b.className = 'badge' + (useSF ? ' sf' : '');
+  b.title = useSF ? 'World-class engine, much stronger than any human player.' : 'Stockfish not connected — open the app with the desktop shortcut for full strength.';
+}
+
+function updateControls() {
+  document.querySelectorAll('#colorSeg button').forEach(b => b.classList.toggle('on', +b.dataset.c === myColor));
+  document.getElementById('thinkSel').value = String(settings.think);
+  document.getElementById('linesSel').value = String(settings.lines);
+  document.getElementById('bothChk').checked = settings.both;
+  document.getElementById('arrowChk').checked = settings.arrows;
+  document.getElementById('playBest').disabled = !guidedTurn();
+}
+
+function refresh() {
+  legalCache = null;
+  updateControls();
+  drawBoard();
+  renderPanel();
+  startAnalysis();
+  document.getElementById('fenInput').value = game.fen();
+}
+
+// ---------------- controls ----------------
+document.querySelectorAll('#colorSeg button').forEach(b => b.onclick = () => {
+  myColor = +b.dataset.c; orientation = myColor; save(); refresh();
+});
+document.getElementById('thinkSel').onchange = e => { settings.think = +e.target.value; save(); analyses[moves.length] = null; refresh(); };
+document.getElementById('linesSel').onchange = e => { settings.lines = +e.target.value; save(); analyses[moves.length] = null; refresh(); };
+document.getElementById('bothChk').onchange = e => { settings.both = e.target.checked; save(); refresh(); };
+document.getElementById('arrowChk').onchange = e => { settings.arrows = e.target.checked; save(); drawArrows(); };
+document.getElementById('flipBtn').onclick = () => { orientation = -orientation; save(); drawBoard(); renderPanel(); };
+document.getElementById('undoBtn').onclick = undo;
+document.getElementById('newBtn').onclick = () => { stopAnalysis(); resetTo(game.START, []); orientation = myColor; save(); refresh(); };
+document.getElementById('playBest').onclick = () => {
+  const a = analyses[moves.length];
+  if (a && a.lines[0]) { const m = game.moveFromUci(a.lines[0].uci); if (m) playMove(m); }
+};
+document.getElementById('fenLoad').onclick = () => {
+  const f = document.getElementById('fenInput').value.trim(), msg = document.getElementById('fenMsg');
+  try { tmp.load(f); stopAnalysis(); resetTo(f, []); msg.textContent = 'Loaded.'; save(); refresh(); }
+  catch (e) { msg.textContent = 'That FEN is not valid: ' + e.message; }
+};
+document.getElementById('fenCopy').onclick = () => { navigator.clipboard.writeText(game.fen()); document.getElementById('fenMsg').textContent = 'Copied.'; };
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if ((e.ctrlKey && e.key === 'z') || e.key === 'ArrowLeft') { e.preventDefault(); undo(); }
+  if (e.key === 'f') document.getElementById('flipBtn').click();
+});
+
+// ---------------- start ----------------
+sizeBoard();
+fetch('/api/status').then(r => r.json()).then(s => { useSF = !!s.stockfish; sfName = s.name || ''; })
+  .catch(() => { useSF = false; })
+  .finally(() => {
+    updateBadge(); refresh();
+    if (location.protocol.startsWith('http')) setInterval(() => fetch('/api/ping').catch(() => {}), 15000);
+  });
+</script>
+</body>
+</html>
