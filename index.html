@@ -614,9 +614,9 @@ function renderMoves() {
 
 function updateBadge() {
   const b = document.getElementById('engineBadge');
-  b.textContent = useSF ? `Engine: ${sfName || 'Stockfish'}` : 'Engine: built-in (backup)';
+  b.textContent = useSF ? `Engine: ${sfName || 'Stockfish'}` : 'Engine: built-in';
   b.className = 'badge' + (useSF ? ' sf' : '');
-  b.title = useSF ? 'World-class engine, much stronger than any human player.' : 'Stockfish not connected — open the app with the desktop shortcut for full strength.';
+  b.title = useSF ? 'World-class engine, much stronger than any human player.' : 'Web version: runs the built-in engine right in your browser. The desktop version also connects to Stockfish.';
 }
 
 function updateControls() {
